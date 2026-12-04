@@ -1,22 +1,27 @@
-# 🧠 Second Brain (Segundo Cérebro com IA, Obsidian & Notion)
+# 🧠 Second Brain v2 (Obsidian + Google Drive + IA + MCP)
 
-> Um assistente inteligente e modular de Segundo Cérebro projetado para organizar seu conhecimento localmente no **Obsidian** e na nuvem no **Notion**, integrando **IA (Google Gemini, OpenAI ChatGPT, Anthropic Claude)** e **MCP (Model Context Protocol)** com privacidade garantida para repositórios públicos.
+> Um Segundo Cérebro modular e local-first projetado para organizar **notas, projetos, estudos e arquivos** no **Obsidian** (sincronizado via **Google Drive** ou pasta local), com triagem, busca e auditoria assistidas por **IA (LiteLLM)**, servidor **MCP (Model Context Protocol)** e suporte **opcional** ao **Notion**.
 
 ---
 
-## 🚀 Destaques do Projeto
+## 🚀 Destaques da Arquitetura v2
 
-- **Local-First & Nuvem (Híbrido)**: Funcione puramente offline no **Obsidian**, puramente na nuvem no **Notion**, ou mantenha ambos sincronizados bidirecionalmente.
-- **Seguro para Repositórios Públicos**: O cofre de anotações pessoais (`my_vault/`) e as credenciais (`.env`) estão protegidos no `.gitignore`.
-- **Metodologia P.A.R.A. (Tiago Forte)**: Organização estruturada em:
-  - `00-Inbox/`: Captura rápida de ideias, links e notas brutas.
-  - `01-Projects/`: Iniciativas com metas e prazos definidos.
-  - `02-Areas/`: Áreas de responsabilidade contínua (ex: Saúde, Finanças, Carreira).
-  - `03-Resources/`: Tópicos de interesse, estudos, referências e guias.
-  - `04-Archive/`: Itens concluídos, inativos ou descartes.
-- **Triagem Inteligente com IA**: Analisa as notas da Inbox e sugere título, resumo, tags contextuais e categoria P.A.R.A. automaticamente.
-- **Servidor MCP Embutido**: Permite que assistentes como **Claude Desktop**, **Antigravity** e **Cursor** manipulem suas notas via linguagem natural.
-- **Qualidade de Código Profissional**: 100% tipado com **Mypy (Strict)**, formatado e auditado com **Ruff**, modelos com **Pydantic v2** e testes automatizados com **Pytest**.
+- **Local-First com Google Drive:** O cofre fica desacoplado do repositório Git via `VAULT_PATH` (ex.: `G:\My Drive\Second_Brain`), mantendo notas e segredos (`.env`) fora do controle de versão (`.gitignore`).
+- **PARA + Zettelkasten + LLM Wiki (`SCHEMA.md`):**
+  - `00-inbox/`: Captura rápida de notas brutas, ideias e arquivos novos (PDFs, imagens, documentos).
+  - `01-diarios/`: Registros cronológicos (`YYYY/MM-Mes/YYYY-MM-DD.md`), sempre `scope: personal`.
+  - `02-projetos/`: Entregáveis com prazo (`work/` e `side-projects/`).
+  - `03-areas/`: Responsabilidades contínuas (`lideranca-e-gestao/`, `engenharia-e-automacao/`, `pessoal/`).
+  - `04-estudos-e-wiki/`: Conhecimento reutilizável (`conceitos/`, `ferramentas-e-stacks/`, `entidades/`, `sinteses/`).
+  - `98-anexos/`: Arquivos não-Markdown organizados em `kebab-case` com notas-índice em Markdown (`![[arquivo]]`).
+  - `99-sistema/`: `index.md` (catálogo mestre) e `log.md` (registro cronológico append-only).
+- **Isolamento de Privacidade (`work` vs `personal`):** Validação automática impede que notas `scope: personal` sejam movidas para pastas corporativas/wiki, compatível com sincronização seletiva no Google Drive.
+- **Triagem, Consulta e Auditoria com IA e Skills:**
+  - CLI completa (`brain init`, `capture`, `list`, `triage`, `organize-files`, `search`, `query`, `lint`, `status`, `mcp-serve`, `sync`).
+  - Skills em `.agent/skills/`: [`sb-router`](.agent/skills/sb-router/SKILL.md), [`sb-lint`](.agent/skills/sb-lint/SKILL.md) e [`sb-query`](.agent/skills/sb-query/SKILL.md).
+- **Notion 100% Opcional:** A dependência `notion-client` é um extra opcional (`[notion]`), e o sistema opera normalmente sem credenciais do Notion.
+- **Servidor MCP Embutido:** Expõe ferramentas para Claude Desktop, Antigravity e Cursor manipularem, buscarem, consultarem e auditarem o cofre.
+- **Qualidade de Código:** Python >= 3.11, **Mypy (`--strict`)**, **Ruff**, **Pydantic v2** e **Pytest** com `tmp_path` e mocks.
 
 ---
 
@@ -24,200 +29,143 @@
 
 ```text
 second-brain/
-├── src/
-│   └── second_brain/
-│       ├── adapters/          # Adaptadores de armazenamento
-│       │   ├── obsidian.py    # Leitura/escrita de Markdown com YAML Frontmatter
-│       │   └── notion.py      # Integração oficial Notion API e conversão de blocos
-│       ├── core/              # Modelos universais (Note, ParaCategory, NoteMetadata)
-│       │   └── models.py
-│       ├── services/          # Regras de negócio
-│       │   ├── ai_triage.py   # Triagem com IA via LiteLLM
-│       │   └── sync.py        # Sincronização unificada Notion <-> Obsidian
-│       ├── mcp/               # Servidor Model Context Protocol
-│       │   └── server.py      # Tools: capture_note, list_notes, read_note, triage_inbox
-│       ├── cli.py             # Interface de linha de comando (Typer + Rich)
-│       └── config.py          # Configurações com Pydantic Settings
+├── .agent/skills/             # Skills para agentes (sb-router, sb-lint, sb-query)
+├── src/second_brain/
+│   ├── core/
+│   │   └── models.py          # Note, NoteMetadata, NoteType, NoteScope, NoteStatus, ParaCategory
+│   ├── adapters/
+│   │   ├── obsidian.py        # Cofre v2, subpastas, anexos, catálogo index.md/log.md e busca
+│   │   └── notion.py          # Adaptador opcional para Notion API e blocos Markdown
+│   ├── services/
+│   │   ├── ai_triage.py       # Triagem v2 e consulta (answer_question) via LiteLLM
+│   │   ├── lint.py            # VaultLintService (auditoria de frontmatter, links, órfãs e escopo)
+│   │   └── sync.py            # SyncService opcional (Obsidian <-> Notion)
+│   ├── mcp/
+│   │   └── server.py          # Servidor MCP v2 (8 ferramentas)
+│   ├── cli.py                 # Interface CLI (Typer + Rich)
+│   └── config.py              # Configurações via Pydantic Settings (.env)
 ├── tests/                     # Suíte de testes unitários automatizados
+├── AGENTS.md                  # Instruções do projeto para agentes
+├── SCHEMA.md                  # Contrato estrutural e de privacidade do cofre
 ├── .env.example               # Template de variáveis de ambiente
-├── .gitignore                 # Proteção contra vazamento de notas e segredos
-├── pyproject.toml             # Configuração do uv, dependências e linters
-└── README.md
+└── pyproject.toml             # Configuração do projeto, extras opcionais, ruff e mypy
 ```
 
 ---
 
-## 🛠️ Instalação Rápida
+## 🛠️ Instalação e Configuração
 
-Este projeto utiliza o [uv](https://github.com/astral-sh/uv) para gerenciamento ultra-rápido de dependências e ambiente Python (>= 3.11).
+Este projeto utiliza Python >= 3.11 e [`uv`](https://github.com/astral-sh/uv) (ou `pip` / `.venv`):
 
 ```bash
-# 1. Clone o repositório
 git clone https://github.com/cleomorgause/second-brain.git
 cd second-brain
 
-# 2. Crie o ambiente virtual e sincronize as dependências
+# Instalação padrão (Obsidian + Google Drive + IA + MCP)
 uv sync
-```
 
-*(Caso não tenha o `uv` instalado, execute `pip install uv`).*
+# Opcional: incluir suporte à integração com Notion
+uv sync --extra notion
+```
 
 ### Configuração do `.env`
 
-Copie o arquivo de exemplo para criar seu `.env`:
-
-```bash
-cp .env.example .env
-```
-
-Abra o arquivo `.env` e configure conforme o seu uso:
+Copie `.env.example` para `.env` e ajuste:
 
 ```env
-# Caminho para o cofre do Obsidian local (relativo ou absoluto)
-VAULT_PATH=./my_vault
+# Caminho para o cofre do Obsidian (no Google Drive for Desktop, use "Disponível offline" / Espelhar)
+VAULT_PATH=G:\My Drive\Second_Brain
 
-# Chave do modelo de IA (Obtenha gratuitamente no Google AI Studio: aistudio.google.com)
-GEMINI_API_KEY=sua_chave_do_gemini_aqui
+# Chave de IA (preencha ao menos uma)
+GEMINI_API_KEY=sua_chave_aqui
 DEFAULT_AI_MODEL=gemini/gemini-2.5-flash
 
-# Opcional: Se quiser usar OpenAI ou Anthropic
-# OPENAI_API_KEY=
-# ANTHROPIC_API_KEY=
-
-# Opcional: Se for usar a sincronização com o Notion
-NOTION_API_KEY=ntn_sua_chave_de_integracao_aqui
-NOTION_INBOX_DATABASE_ID=id_da_sua_database_no_notion
+# Opcional: Notion (deixe em branco se usar apenas Obsidian + Google Drive)
+NOTION_API_KEY=
+NOTION_INBOX_DATABASE_ID=
 ```
 
 ---
 
-## 📖 Como Usar
+## 📖 Comandos Principais (CLI)
 
-Você pode rodar os comandos ativando o ambiente virtual (`.\.venv\Scripts\activate` no Windows ou `source .venv/bin/activate` no Linux/Mac) ou usando `uv run brain`:
+Execute com `uv run brain ...` ou `.\.venv\Scripts\python.exe -m second_brain.cli ...`:
 
-### 1. Diagnóstico do Ambiente
-Verifique se seus caminhos e chaves de API estão devidamente detectados:
+### 1. Inicializar estrutura v2 e diagnosticar ambiente
 ```bash
-uv run brain status
+brain status
+brain init
+```
+O `brain init` cria toda a árvore v2 (`00-inbox/`, `01-diarios/`, `02-projetos/`, `03-areas/`, `04-estudos-e-wiki/`, `98-anexos/`, `99-sistema/`), além de `SCHEMA.md`, `99-sistema/index.md` e `99-sistema/log.md`.
+
+### 2. Capturar notas e organizar arquivos
+```bash
+# Capturar nota rápida na 00-inbox/ (escopo 'personal' ou 'work')
+brain capture "Guia de FastAPI" --content "Anotações iniciais" --tags "python,api" --scope work
+
+# Organizar arquivos não-Markdown (PDFs, imagens, docs) da 00-inbox/ para 98-anexos/ com nota índice
+brain organize-files --dest 04-estudos-e-wiki/entidades --scope work
 ```
 
----
+### 3. Triagem com IA, listagem, busca, consulta e auditoria
+```bash
+# Triagem interativa das notas da 00-inbox/
+brain triage
 
-### 2. Usando com o Obsidian (Modo Local)
+# Listar notas (com filtros opcionais)
+brain list --category projetos --scope work
 
-1. **Inicializar a estrutura P.A.R.A.:**
-   ```bash
-   uv run brain init
-   ```
-   Isso criará as pastas `00-Inbox`, `01-Projects`, `02-Areas`, `03-Resources` e `04-Archive` dentro do diretório configurado em `VAULT_PATH`.
+# Busca local rápida (sem custo de API)
+brain search "FastAPI" --scope work
 
-2. **Abrir no Obsidian:**
-   - Abra o **Obsidian**.
-   - Clique em **"Open folder as vault"** (*Abrir pasta como cofre*).
-   - Selecione a pasta `my_vault/` do projeto.
+# Consulta ao Segundo Cérebro com IA (opcionalmente salvando síntese em 04-estudos-e-wiki/sinteses/)
+brain query "Quais são os padrões de arquitetura adotados?" --save
 
-3. **Capturar notas rápidas via terminal:**
-   ```bash
-   uv run brain capture "Pesquisa sobre MCP" --content "Estudar o protocolo FastMCP da Anthropic." --tags "ia,estudo"
-   ```
+# Auditoria de saúde (frontmatter, kebab-case, wikilinks quebrados, órfãs, vazamento de escopo)
+brain lint --fix
+```
 
-4. **Triagem Automática com IA:**
-   ```bash
-   uv run brain triage
-   ```
-   A IA analisará cada nota da sua Inbox, apresentará sugestão de título, categoria P.A.R.A., resumo e tags, e pedirá sua confirmação para mover o arquivo automaticamente.
-
-5. **Visualizar suas notas organizadas:**
-   ```bash
-   uv run brain list
-   ```
+### 4. Sincronização opcional com Notion
+```bash
+brain sync --direction bidirectional
+```
+*(Se `NOTION_API_KEY` e `NOTION_INBOX_DATABASE_ID` não estiverem definidos, o comando informa que o Notion está desativado e encerra sem erro.)*
 
 ---
 
-### 3. Usando com o Notion (Modo Nuvem / Mobile)
-
-Você pode capturar notas pelo celular ou web no Notion e sincronizá-las diretamente com o seu Segundo Cérebro:
-
-1. **Criar a Integração no Notion:**
-   - Acesse [notion.so/profile/integrations](https://www.notion.so/profile/integrations) e crie uma nova integração (ex: *Second Brain*).
-   - Copie a **Internal Integration Secret** e cole em `NOTION_API_KEY` no seu `.env`.
-
-2. **Criar a Database no Notion:**
-   - Crie uma página do tipo **Table (Tabela)** no Notion chamada `Inbox`.
-   - Adicione as colunas: `Tags` (Multi-select), `Category` (Select) e `Summary` (Rich text).
-   - **Importante**: Clique nos `...` no canto superior direito da página ➔ **Connect to** (Conectar a) ➔ Selecione **Second Brain**.
-   - Copie o link da tabela e extraia os 32 caracteres do ID para a variável `NOTION_INBOX_DATABASE_ID` no `.env`.
-
-3. **Sincronizar:**
-   ```bash
-   # Sincronização nos dois sentidos (Notion <-> Obsidian)
-   uv run brain sync --direction bidirectional
-
-   # Ou apenas baixar as notas do Notion para o Obsidian local
-   uv run brain sync --direction notion-to-obsidian
-
-   # Ou enviar notas do Obsidian local para o Notion
-   uv run brain sync --direction obsidian-to-notion
-   ```
-
----
-
-### 4. Usando como Servidor MCP (Claude Desktop, Antigravity, Cursor)
-
-O Second Brain inclui um servidor **MCP (Model Context Protocol)** que expõe ferramentas para que qualquer IA possa interagir com o seu cofre:
+## 🔌 Servidor MCP
 
 ```bash
-# Rodar via stdio (para Claude Desktop ou Cursor)
-uv run brain mcp-serve --transport stdio
+# Via stdio (Claude Desktop, Cursor, Antigravity)
+brain mcp-serve --transport stdio
 
-# Ou rodar via SSE (HTTP local)
-uv run brain mcp-serve --transport sse --port 8000
+# Via SSE (HTTP local)
+brain mcp-serve --transport sse --port 8000
 ```
 
-#### Ferramentas MCP expostas:
-- `capture_note`: Captura de notas diretamente para a Inbox.
-- `list_notes`: Listagem de notas com filtro por categoria P.A.R.A.
-- `read_note`: Leitura completa de conteúdo Markdown e metadados.
-- `triage_inbox`: Dispara a triagem automática de notas pendentes da Inbox.
+Ferramentas MCP disponíveis:
+- `capture_note`: Captura nota para `00-inbox/` com suporte a `scope`.
+- `list_notes`: Lista notas com filtro por categoria e `scope`.
+- `read_note`: Lê conteúdo e metadados completos de uma nota.
+- `triage_inbox`: Classifica e move notas da Inbox usando o catálogo `99-sistema/index.md`.
+- `search_notes`: Busca local por palavras-chave, escopo e tipo.
+- `query_vault`: Consulta sintetizada com IA citando notas do cofre.
+- `lint_vault`: Executa auditoria de integridade e isolamento (com `auto_fix` opcional).
+- `organize_inbox_attachments`: Move anexos não-Markdown da Inbox para `98-anexos/` criando notas índice.
 
 ---
 
 ## 🧪 Qualidade de Código e Testes
 
-O projeto segue rigorosos padrões de qualidade e conta com uma suíte de testes completa:
-
 ```bash
-# Executar a suíte de testes unitários (Pytest)
-uv run pytest -v
-
-# Validação estrita de tipos estáticos (Mypy)
-uv run mypy src tests
-
-# Verificação de linting e formatação (Ruff)
 uv run ruff check .
 uv run ruff format --check .
+uv run mypy src tests
+uv run pytest -v
 ```
-
----
-
-## 🗺️ Roadmap de Evolução
-
-- [x] **Fase 1: Prova de Conceito (POC)**
-  - Suporte a Markdown local e Obsidian com metadados YAML.
-  - Metodologia P.A.R.A. implementada.
-  - Triagem assistida por IA (LiteLLM com suporte a Gemini, OpenAI, Claude).
-  - CLI interativa com Rich e Typer.
-- [x] **Fase 2: Mínimo Produto Viável (MVP)**
-  - Servidor MCP local (`mcp-serve`) para Claude Desktop, Antigravity e Cursor.
-  - Adaptador completo para a API do Notion com conversores bidirecionais de blocos Markdown.
-  - Serviço de sincronização unificada (`brain sync`) bidirecional e unidirecional.
-- [ ] **Fase 3: Automação e Experiência Avançada**
-  - Automação periódica em segundo plano (scheduler / cron jobs para sync e triage automáticos).
-  - Indexação semântica local com Embeddings (RAG) para busca vetorial no cofre.
-  - Interface TUI interativa no terminal (via Textual).
 
 ---
 
 ## 📄 Licença
 
-Distribuído sob a licença MIT. Consulte `LICENSE` para mais informações.
+Distribuído sob a licença MIT.

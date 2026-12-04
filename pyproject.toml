@@ -1,7 +1,7 @@
 [project]
 name = "second-brain"
 version = "0.1.0"
-description = "Assistente de Segundo Cérebro modular para Obsidian e Notion com IA e MCP"
+description = "Assistente de Segundo Cérebro modular para Obsidian (Google Drive) com IA, MCP e suporte opcional ao Notion"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [
@@ -16,11 +16,14 @@ dependencies = [
     "rich>=13.7.1",
     "litellm>=1.40.0",
     "mcp>=1.0.0",
-    "notion-client>=2.2.1",
 ]
 
 [project.optional-dependencies]
+notion = [
+    "notion-client>=2.2.1",
+]
 dev = [
+    "notion-client>=2.2.1",
     "ruff>=0.5.0",
     "mypy>=1.10.0",
     "pytest>=8.2.0",

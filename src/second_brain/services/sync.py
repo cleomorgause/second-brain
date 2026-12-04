@@ -55,6 +55,13 @@ class SyncService:
         report = SyncReport(direction=direction)
         self.obsidian.initialize_vault_structure()
 
+        if not getattr(self.notion, "is_configured", True):
+            report.errors.append(
+                "Notion não está configurado (integração opcional). "
+                "Defina NOTION_API_KEY e NOTION_INBOX_DATABASE_ID no .env para habilitar o sync."
+            )
+            return report
+
         # 1. Sincroniza Notion -> Obsidian
         if direction in (SyncDirection.BIDIRECTIONAL, SyncDirection.NOTION_TO_OBSIDIAN):
             self._sync_notion_to_obsidian(report)

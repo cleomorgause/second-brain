@@ -2,13 +2,30 @@ import contextlib
 import re
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
-from notion_client import Client
-from notion_client.errors import APIResponseError
+if TYPE_CHECKING:
+    from notion_client import Client
+    from notion_client.errors import APIResponseError
+else:
+    try:
+        from notion_client import Client
+        from notion_client.errors import APIResponseError
+    except ImportError:
+        Client = None
+
+        class APIResponseError(Exception):
+            """Fallback quando o extra opcional 'notion' não está instalado."""
+
 
 from second_brain.config import settings
-from second_brain.core.models import Note, NoteMetadata, ParaCategory, PrivacyLevel
+from second_brain.core.models import (
+    Note,
+    NoteMetadata,
+    ParaCategory,
+    PrivacyLevel,
+    parse_para_category,
+)
 
 
 def extract_plain_text(rich_text_list: list[dict[str, Any]]) -> str:
@@ -269,9 +286,19 @@ class NotionAdapter:
         if client is not None:
             self.client = client
         elif self.api_key:
+            if Client is None:
+                raise ImportError(
+                    "A integração com o Notion é opcional e requer 'notion-client'. "
+                    "Instale com: uv sync --extra notion (ou pip install 'second-brain[notion]')."
+                )
             self.client = Client(auth=self.api_key)
         else:
             self.client = None
+
+    @property
+    def is_configured(self) -> bool:
+        """Indica se o adaptador possui cliente autenticado e database_id definido."""
+        return self.client is not None and bool(self.inbox_database_id)
 
     def _ensure_client(self) -> Client:
         """Garante que o cliente da API do Notion está inicializado."""
@@ -319,13 +346,15 @@ class NotionAdapter:
                 select_obj = prop_val.get("select") or {}
                 category_name = select_obj.get("name", "")
                 if category_name:
-                    for cat in ParaCategory:
-                        if (
-                            category_name.lower() in cat.value.lower()
-                            or category_name.lower() in cat.name.lower()
-                        ):
-                            category = cat
-                            break
+                    category = parse_para_category(category_name, default=ParaCategory.INBOX)
+                    if category == ParaCategory.INBOX:
+                        for cat in ParaCategory:
+                            if (
+                                category_name.lower() in cat.value.lower()
+                                or category_name.lower() in cat.name.lower()
+                            ):
+                                category = cat
+                                break
                     break
 
         # 4. Resumo: Procura campo rich_text nomeado como resumo/summary

@@ -126,8 +126,32 @@ def test_sync_inbox_handles_error_gracefully(temp_vault: ObsidianVaultAdapter) -
     assert "Falha ao consultar Inbox do Notion" in report.errors[0]
 
 
-def test_cli_sync_command_options() -> None:
-    """Testa o comando CLI 'brain sync' com parâmetros válidos e inválidos."""
+def test_sync_inbox_skips_gracefully_when_notion_not_configured(
+    temp_vault: ObsidianVaultAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Garante que SyncService lida graciosamente quando Notion opcional não está configurado."""
+    from second_brain.adapters.notion import NotionAdapter
+    from second_brain.config import settings
+
+    monkeypatch.setattr(settings, "notion_api_key", None)
+    monkeypatch.setattr(settings, "notion_inbox_database_id", None)
+
+    temp_vault.create_inbox_note("Nota Local", "Conteúdo local.")
+    service = SyncService(
+        obsidian_adapter=temp_vault,
+        notion_adapter=NotionAdapter(api_key=None, inbox_database_id=None),
+    )
+    report = service.sync_inbox()
+
+    assert report.total_synced == 0
+    assert len(report.errors) == 1
+    assert "opcional" in report.errors[0].lower()
+
+
+def test_cli_sync_command_options(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Testa o comando CLI 'brain sync' com parâmetros válidos, inválidos e Notion desativado."""
+    from second_brain.config import settings
+
     runner = CliRunner()
 
     # Help
@@ -139,3 +163,10 @@ def test_cli_sync_command_options() -> None:
     inv_res = runner.invoke(app, ["sync", "--direction", "direcao_invalida"])
     assert inv_res.exit_code == 1
     assert "Direção inválida" in inv_res.output
+
+    # Notion desativado (opcional) sai com código 0 e aviso amigável
+    monkeypatch.setattr(settings, "notion_api_key", None)
+    monkeypatch.setattr(settings, "notion_inbox_database_id", None)
+    disabled_res = runner.invoke(app, ["sync"])
+    assert disabled_res.exit_code == 0
+    assert "desativada" in disabled_res.output.lower()
